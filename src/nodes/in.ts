@@ -1,5 +1,5 @@
 import {NodeAPI} from 'node-red';
-import {Status, roundToX} from '../lib/utils';
+import {Status, resolveEntity, roundToX} from '../lib/utils';
 
 module.exports = (RED: NodeAPI) => {
   RED.nodes.registerType('esphome-in', function (this: any, config: any) {
@@ -11,6 +11,7 @@ module.exports = (RED: NodeAPI) => {
 
     // system
     self.text_status = undefined;
+    let warnedMigration = false;
 
     try {
       self.deviceNode = RED.nodes.getNode(config.device);
@@ -48,10 +49,24 @@ module.exports = (RED: NodeAPI) => {
 
       // All Entities
       let stateEntity = config.entity;
+      let entity: any;
       if (config.entity === 'all-entities') {
         const system: any = self.deviceNode.entities.find((e: any) => e.key == payload.key);
         if (system && system.type !== 'Systems') {
           stateEntity = payload.key;
+          entity = system;
+        }
+      } else {
+        const resolved = resolveEntity(self.deviceNode.entities, config.entity);
+        if (resolved.entity) {
+          stateEntity = resolved.entity.key;
+          entity = resolved.entity;
+          if (resolved.migrated && !warnedMigration) {
+            warnedMigration = true;
+            self.warn(
+              `Entity key (${config.entity}) matched legacy ESPHome key for "${entity.name}" (${entity.key}); re-save this node to update its stored key`
+            );
+          }
         }
       }
 
@@ -61,7 +76,9 @@ module.exports = (RED: NodeAPI) => {
 
       delete payload.key;
 
-      const entity: any = self.deviceNode.entities.find((e: any) => e.key == stateEntity);
+      if (typeof entity === 'undefined') {
+        entity = self.deviceNode.entities.find((e: any) => e.key == stateEntity);
+      }
 
       let text: string = '';
       if (typeof payload.state !== 'undefined') {

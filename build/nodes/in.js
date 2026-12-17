@@ -9,6 +9,7 @@ module.exports = (RED) => {
         RED.nodes.createNode(this, config);
         // system
         self.text_status = undefined;
+        let warnedMigration = false;
         try {
             self.deviceNode = RED.nodes.getNode(config.device);
         }
@@ -43,17 +44,32 @@ module.exports = (RED) => {
             const topic = config.topic === undefined ? '' : config.topic;
             // All Entities
             let stateEntity = config.entity;
+            let entity;
             if (config.entity === 'all-entities') {
                 const system = self.deviceNode.entities.find((e) => e.key == payload.key);
                 if (system && system.type !== 'Systems') {
                     stateEntity = payload.key;
+                    entity = system;
+                }
+            }
+            else {
+                const resolved = (0, utils_1.resolveEntity)(self.deviceNode.entities, config.entity);
+                if (resolved.entity) {
+                    stateEntity = resolved.entity.key;
+                    entity = resolved.entity;
+                    if (resolved.migrated && !warnedMigration) {
+                        warnedMigration = true;
+                        self.warn(`Entity key (${config.entity}) matched legacy ESPHome key for "${entity.name}" (${entity.key}); re-save this node to update its stored key`);
+                    }
                 }
             }
             if (payload.key != stateEntity) {
                 return;
             }
             delete payload.key;
-            const entity = self.deviceNode.entities.find((e) => e.key == stateEntity);
+            if (typeof entity === 'undefined') {
+                entity = self.deviceNode.entities.find((e) => e.key == stateEntity);
+            }
             let text = '';
             if (typeof payload.state !== 'undefined') {
                 if (typeof payload.state === 'object') {

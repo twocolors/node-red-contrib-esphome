@@ -43,13 +43,18 @@ module.exports = (RED) => {
             }
         };
         const capitalize = (s) => (s[0].toLowerCase() + s.slice(1));
+        let warnedMigration = false;
         self.on('input', (msg, send, done) => __awaiter(this, void 0, void 0, function* () {
-            const entity = self.deviceNode.entities.find((e) => e.key == config.entity);
+            const { entity, migrated } = (0, utils_1.resolveEntity)(self.deviceNode.entities, config.entity);
             if (typeof entity == 'undefined') {
                 setStatus(utils_1.Status['error'], 3000);
                 self.error(`Entity (${config.entity}) not found on device`);
                 done();
                 return;
+            }
+            if (migrated && !warnedMigration) {
+                warnedMigration = true;
+                self.warn(`Entity key (${config.entity}) matched legacy ESPHome key for "${entity.name}" (${entity.key}); re-save this node to update its stored key`);
             }
             const regexpType = /^(BinarySensor|Sensor|TextSensor)$/gi;
             const regexpEntity = /^(Logs|BLE|Status|Entities)$/gi;
@@ -88,7 +93,7 @@ module.exports = (RED) => {
             }
             try {
                 const command = capitalize(entity.type + 'CommandService');
-                yield self.deviceNode.client.connection[command](Object.assign({ key: config.entity }, payload));
+                yield self.deviceNode.client.connection[command](Object.assign({ key: entity.key }, payload));
                 if (text)
                     setStatus({ fill: 'yellow', shape: 'dot', text: text });
             }
