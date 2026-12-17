@@ -10,6 +10,19 @@ module.exports = (RED) => {
         // system
         self.text_status = undefined;
         let warnedMigration = false;
+        let warnedAmbiguous = false;
+        let cachedEntitiesRef;
+        let cachedEntitiesLen = -1;
+        let cachedResolution;
+        const getResolvedEntity = () => {
+            const entities = self.deviceNode.entities;
+            if (entities !== cachedEntitiesRef || entities.length !== cachedEntitiesLen) {
+                cachedEntitiesRef = entities;
+                cachedEntitiesLen = entities.length;
+                cachedResolution = (0, utils_1.resolveEntity)(entities, config.entity);
+            }
+            return cachedResolution;
+        };
         try {
             self.deviceNode = RED.nodes.getNode(config.device);
         }
@@ -53,7 +66,7 @@ module.exports = (RED) => {
                 }
             }
             else {
-                const resolved = (0, utils_1.resolveEntity)(self.deviceNode.entities, config.entity);
+                const resolved = getResolvedEntity();
                 if (resolved.entity) {
                     stateEntity = resolved.entity.key;
                     entity = resolved.entity;
@@ -61,6 +74,10 @@ module.exports = (RED) => {
                         warnedMigration = true;
                         self.warn(`Entity key (${config.entity}) matched legacy ESPHome key for "${entity.name}" (${entity.key}); re-save this node to update its stored key`);
                     }
+                }
+                else if (resolved.ambiguous && !warnedAmbiguous) {
+                    warnedAmbiguous = true;
+                    self.warn(`Entity key (${config.entity}) matched multiple legacy ESPHome entities; open this node and select the entity again`);
                 }
             }
             if (payload.key != stateEntity) {

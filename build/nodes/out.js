@@ -44,11 +44,28 @@ module.exports = (RED) => {
         };
         const capitalize = (s) => (s[0].toLowerCase() + s.slice(1));
         let warnedMigration = false;
+        let cachedEntitiesRef;
+        let cachedEntitiesLen = -1;
+        let cachedResolution;
+        const getResolvedEntity = () => {
+            const entities = self.deviceNode.entities;
+            if (entities !== cachedEntitiesRef || entities.length !== cachedEntitiesLen) {
+                cachedEntitiesRef = entities;
+                cachedEntitiesLen = entities.length;
+                cachedResolution = (0, utils_1.resolveEntity)(entities, config.entity);
+            }
+            return cachedResolution;
+        };
         self.on('input', (msg, send, done) => __awaiter(this, void 0, void 0, function* () {
-            const { entity, migrated } = (0, utils_1.resolveEntity)(self.deviceNode.entities, config.entity);
+            const { entity, migrated, ambiguous } = getResolvedEntity();
             if (typeof entity == 'undefined') {
                 setStatus(utils_1.Status['error'], 3000);
-                self.error(`Entity (${config.entity}) not found on device`);
+                if (ambiguous) {
+                    self.error(`Entity key (${config.entity}) matched multiple legacy ESPHome entities; open this node and select the entity again`);
+                }
+                else {
+                    self.error(`Entity (${config.entity}) not found on device`);
+                }
                 done();
                 return;
             }

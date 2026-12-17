@@ -54,17 +54,23 @@ export function legacyEntityKey(entity: any): number {
   return fnv1Hash(objectId);
 }
 
-export function resolveEntity(entities: any[], configuredKey: any): {entity: any; migrated: boolean} {
+export interface ResolvedEntity {
+  entity: any;
+  migrated: boolean;
+  ambiguous: boolean;
+}
+
+export function resolveEntity(entities: any[], configuredKey: any): ResolvedEntity {
   const exact = entities.find((e: any) => e.key == configuredKey);
   if (typeof exact !== 'undefined') {
-    return {entity: exact, migrated: false};
+    return {entity: exact, migrated: false, ambiguous: false};
   }
 
   const keyStr = String(configuredKey);
   const matches = entities.filter((e: any) => e.type !== 'Systems' && String(legacyEntityKey(e)) === keyStr);
   if (matches.length === 1) {
-    return {entity: matches[0], migrated: true};
+    return {entity: matches[0], migrated: true, ambiguous: false};
   }
 
-  return {entity: undefined, migrated: false};
+  return {entity: undefined, migrated: false, ambiguous: matches.length > 1};
 }

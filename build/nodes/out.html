@@ -71,6 +71,13 @@
                     .appendTo(htmlgroup);
                 });
 
+              if ($val && !data.some((d) => String(d.key) === String($val))) {
+                let matches = data.filter((d) => d.type !== 'Systems' && String(d.legacyKey) === String($val));
+                if (matches.length === 1) {
+                  $val = matches[0].key;
+                }
+              }
+
               if (!$val || data.length === 1) {
                 $val = data[0].key;
               }

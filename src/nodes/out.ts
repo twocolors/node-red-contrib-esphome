@@ -1,5 +1,5 @@
 import {NodeAPI} from 'node-red';
-import {Status, resolveEntity, roundToX} from '../lib/utils';
+import {ResolvedEntity, Status, resolveEntity, roundToX} from '../lib/utils';
 
 module.exports = (RED: NodeAPI) => {
   RED.nodes.registerType('esphome-out', function (this: any, config: any) {
@@ -39,12 +39,31 @@ module.exports = (RED: NodeAPI) => {
 
     const capitalize = (s: string) => (s[0].toLowerCase() + s.slice(1)) as string;
     let warnedMigration = false;
+    let cachedEntitiesRef: any[] | undefined;
+    let cachedEntitiesLen = -1;
+    let cachedResolution: ResolvedEntity | undefined;
+
+    const getResolvedEntity = (): ResolvedEntity => {
+      const entities = self.deviceNode.entities;
+      if (entities !== cachedEntitiesRef || entities.length !== cachedEntitiesLen) {
+        cachedEntitiesRef = entities;
+        cachedEntitiesLen = entities.length;
+        cachedResolution = resolveEntity(entities, config.entity);
+      }
+      return cachedResolution!;
+    };
 
     self.on('input', async (msg: any, send: () => any, done: () => any) => {
-      const {entity, migrated} = resolveEntity(self.deviceNode.entities, config.entity);
+      const {entity, migrated, ambiguous} = getResolvedEntity();
       if (typeof entity == 'undefined') {
         setStatus(Status['error'], 3000);
-        self.error(`Entity (${config.entity}) not found on device`);
+        if (ambiguous) {
+          self.error(
+            `Entity key (${config.entity}) matched multiple legacy ESPHome entities; open this node and select the entity again`
+          );
+        } else {
+          self.error(`Entity (${config.entity}) not found on device`);
+        }
         done();
         return;
       }

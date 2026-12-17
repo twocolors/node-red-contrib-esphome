@@ -7,7 +7,9 @@ export declare const LogLevel: {
 export declare function roundToX(num: number, X: number): number;
 export declare function fnv1Hash(str: string): number;
 export declare function legacyEntityKey(entity: any): number;
-export declare function resolveEntity(entities: any[], configuredKey: any): {
+export interface ResolvedEntity {
     entity: any;
     migrated: boolean;
-};
+    ambiguous: boolean;
+}
+export declare function resolveEntity(entities: any[], configuredKey: any): ResolvedEntity;
