@@ -26,9 +26,7 @@
           let entity = $('#node-input-entity');
           let $val = entity.val() || node.entity;
 
-          $.post('esphome/entities', {
-            deviceNode: $device
-          })
+          $.ajax({ url: 'esphome/entities', method: 'POST', contentType: 'application/json', data: JSON.stringify({ deviceNode: $device }) })
             .done(function (data) {
               entity.empty();
 
