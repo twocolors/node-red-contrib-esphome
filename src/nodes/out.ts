@@ -1,5 +1,5 @@
 import {NodeAPI} from 'node-red';
-import {Status, roundToX} from '../lib/utils';
+import {ResolvedEntity, Status, resolveEntity, roundToX} from '../lib/utils';
 
 module.exports = (RED: NodeAPI) => {
   RED.nodes.registerType('esphome-out', function (this: any, config: any) {
@@ -38,14 +38,40 @@ module.exports = (RED: NodeAPI) => {
     };
 
     const capitalize = (s: string) => (s[0].toLowerCase() + s.slice(1)) as string;
+    let warnedMigration = false;
+    let cachedEntitiesRef: any[] | undefined;
+    let cachedEntitiesLen = -1;
+    let cachedResolution: ResolvedEntity | undefined;
+
+    const getResolvedEntity = (): ResolvedEntity => {
+      const entities = self.deviceNode.entities;
+      if (entities !== cachedEntitiesRef || entities.length !== cachedEntitiesLen) {
+        cachedEntitiesRef = entities;
+        cachedEntitiesLen = entities.length;
+        cachedResolution = resolveEntity(entities, config.entity);
+      }
+      return cachedResolution!;
+    };
 
     self.on('input', async (msg: any, send: () => any, done: () => any) => {
-      const entity: any = self.deviceNode.entities.find((e: any) => e.key == config.entity);
+      const {entity, migrated, ambiguous} = getResolvedEntity();
       if (typeof entity == 'undefined') {
         setStatus(Status['error'], 3000);
-        self.error(`Entity (${config.entity}) not found on device`);
+        if (ambiguous) {
+          self.error(
+            `Entity key (${config.entity}) matched multiple legacy ESPHome entities; open this node and select the entity again`
+          );
+        } else {
+          self.error(`Entity (${config.entity}) not found on device`);
+        }
         done();
         return;
+      }
+      if (migrated && !warnedMigration) {
+        warnedMigration = true;
+        self.warn(
+          `Entity key (${config.entity}) matched legacy ESPHome key for "${entity.name}" (${entity.key}); re-save this node to update its stored key`
+        );
       }
 
       const regexpType = /^(BinarySensor|Sensor|TextSensor)$/gi;
@@ -83,7 +109,7 @@ module.exports = (RED: NodeAPI) => {
 
       try {
         const command = capitalize(entity.type + 'CommandService');
-        await self.deviceNode.client.connection[command]({key: config.entity, ...payload});
+        await self.deviceNode.client.connection[command]({key: entity.key, ...payload});
         if (text) setStatus({fill: 'yellow', shape: 'dot', text: text});
       } catch (e: any) {
         setStatus(Status['error'], 3000);

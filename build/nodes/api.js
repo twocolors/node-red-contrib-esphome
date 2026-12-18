@@ -9,6 +9,7 @@ var __awaiter = (this && this.__awaiter) || function (thisArg, _arguments, P, ge
     });
 };
 Object.defineProperty(exports, "__esModule", { value: true });
+const utils_1 = require("../lib/utils");
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const { Discovery } = require('@2colors/esphome-native-api');
 module.exports = (RED) => {
@@ -25,7 +26,7 @@ module.exports = (RED) => {
     RED.httpAdmin.post(NODE_PATH + 'entities', (req, res) => __awaiter(void 0, void 0, void 0, function* () {
         const deviceNode = RED.nodes.getNode(req.body.deviceNode);
         if (deviceNode) {
-            res.json(deviceNode.entities);
+            res.json(deviceNode.entities.map((e) => (e.type === 'Systems' ? e : Object.assign(Object.assign({}, e), { legacyKey: (0, utils_1.legacyEntityKey)(e) }))));
         }
         else {
             res.json([]);

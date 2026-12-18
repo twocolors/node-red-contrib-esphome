@@ -1,5 +1,6 @@
 import {NodeAPI} from 'node-red';
 import express from 'express';
+import {legacyEntityKey} from '../lib/utils';
 // eslint-disable-next-line @typescript-eslint/no-var-requires
 const {Discovery} = require('@2colors/esphome-native-api');
 
@@ -20,7 +21,7 @@ module.exports = (RED: NodeAPI) => {
     const deviceNode = RED.nodes.getNode(req.body.deviceNode) as any;
 
     if (deviceNode) {
-      res.json(deviceNode.entities);
+      res.json(deviceNode.entities.map((e: any) => (e.type === 'Systems' ? e : {...e, legacyKey: legacyEntityKey(e)})));
     } else {
       res.json([]);
     }
